@@ -49,6 +49,8 @@ const WriteComplaint = () => {
   }, []);
 
   const handleSave = () => {
+    if (isSubmitting) return; // Prevent double submission
+
     if (!captchaValid) {
       setMessage('Por favor, resuelve el captcha antes de continuar.');
       setMessageType('error');
@@ -88,7 +90,6 @@ const WriteComplaint = () => {
     })
     .then(response => response.json())
     .then(data => {
-      setIsSubmitting(false);
       if (data.success) {
         setMessage('La queja ha sido registrada exitosamente');
         setMessageType('success');
@@ -108,10 +109,23 @@ const WriteComplaint = () => {
     })
     .catch(error => {
       console.error('Error:', error);
-      setIsSubmitting(false);
       setMessage('Error de conexión. Por favor, verifica tu conexión e inténtalo de nuevo.');
       setMessageType('error');
+    })
+    .finally(() => {
+      // Always reset isSubmitting after 3 seconds as failsafe
+      setTimeout(() => {
+        setIsSubmitting(false);
+      }, 3000);
+      setIsSubmitting(false);
     });
+  };
+
+  const isFormValid = () => {
+    return selectedEntity && 
+           validateComplaintText(complaintText) === null && 
+           captchaValid && 
+           !isSubmitting;
   };
 
   return React.createElement('div', { className: 'page-container' },
@@ -165,9 +179,44 @@ const WriteComplaint = () => {
         React.createElement('button', {
           className: 'form-button',
           onClick: handleSave,
-          disabled: !selectedEntity || validateComplaintText(complaintText) !== null || !captchaValid || isSubmitting
-        }, isSubmitting ? 'Guardando...' : 'Guardar')
-      )
+          disabled: !isFormValid(),
+          style: {
+            opacity: isFormValid() ? 1 : 0.6,
+            cursor: isFormValid() ? 'pointer' : 'not-allowed',
+            position: 'relative'
+          }
+        }, 
+          React.createElement('span', {
+            style: { 
+              opacity: isSubmitting ? 0 : 1,
+              transition: 'opacity 0.3s ease'
+            }
+          }, 'Guardar'),
+          
+          isSubmitting && React.createElement('div', {
+            style: {
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              width: '20px',
+              height: '20px',
+              border: '2px solid transparent',
+              borderTop: '2px solid #ffffff',
+              borderRadius: '50%',
+              animation: 'spin 1s linear infinite'
+            }
+          })
+        )
+      ),
+      
+      // Add keyframe animation for loading spinner
+      React.createElement('style', null, `
+        @keyframes spin {
+          0% { transform: translate(-50%, -50%) rotate(0deg); }
+          100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+      `)
   );
 };
 
